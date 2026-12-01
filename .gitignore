@@ -1,0 +1,105 @@
+# ============================================================
+# EDGE Dance AI - Git ignore
+# Keep the repository source-only: no venv, models, music,
+# generated VMD/blend, previews, or third-party checkouts.
+# ============================================================
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# ---------- Virtual environments ----------
+venv/
+.venv/
+env/
+ENV/
+
+# ---------- Third-party runtime ----------
+# Motius is ~850 MB, has its own .git and checkpoints.
+# Clone it locally: git clone https://github.com/ZeyuLing/Motius.git Motius
+Motius/
+
+# ---------- Model weights / checkpoints ----------
+# ai/edge_config.json, ai/model_index.json, ai/normalizer.npz and
+# ai/README.md are tracked. The 197 MB checkpoint is downloaded separately.
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+*.bin
+*.onnx
+
+# ---------- Generated artifacts ----------
+# Intermediate Jukebox features / EDGE joints
+work/*
+!work/.gitkeep
+*.npy
+!dance_output.npy
+
+# Keep the 1.7 KB normalizer; ignore other npz files
+*.npz
+!ai/normalizer.npz
+
+# Final motion / MMD files
+result/*
+!result/.gitkeep
+*.vmd
+*.pmx
+*.pmd
+*.vpd
+
+# Blender / preview / report output
+mmd_output/*
+!mmd_output/.gitkeep
+*.blend
+*.blend1
+
+# Audio / video (use your own files; never commit copyrighted media)
+audios/*
+!audios/.gitkeep
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.aac
+*.wma
+*.aiff
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.webm
+*.prproj
+
+# ---------- Logs / temporary files ----------
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# ---------- Local config / secrets ----------
+.env
+.env.*
+*.secret
+
+# ---------- OS / editors ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

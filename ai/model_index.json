@@ -1,0 +1,26 @@
+{
+  "_class_name": "EDGEPipeline",
+  "_motius_bundle": "EDGEBundle",
+  "artifact_format": "motius-edge-v1",
+  "_library_name": "motius",
+  "format_version": 1,
+  "pipeline_class": "motius.pipelines.edge.EDGEPipeline",
+  "bundle_class": "motius.models.edge.EDGEBundle",
+  "tasks": [
+    "music_to_dance"
+  ],
+  "required_files": [
+    "ATTRIBUTIONS.md",
+    "LICENSE",
+    "conversion_report.json",
+    "edge_config.json",
+    "model.safetensors",
+    "normalizer.npz"
+  ],
+  "api": {
+    "loader": "motius.Pipeline.from_pretrained",
+    "task_methods": [
+      "infer_music_to_dance"
+    ]
+  }
+}
