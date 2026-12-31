@@ -27,7 +27,7 @@ PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def find_default_pmx():
-    skip = {"venv", "motius", "ai", "work", "mmd_output", "result",
+    skip = {"venv", "motius", "ai", "work", "result",
             "__pycache__", ".git", "node_modules"}
     for root, dirs, files in os.walk(PROJECT_DIR):
         dirs[:] = [d for d in dirs if d.lower() not in skip]
@@ -79,7 +79,6 @@ SAMPLER = os.path.join(PROJECT_DIR, "generate_dance.py")
 SOLVER = os.path.join(PROJECT_DIR, "full_solver.py")
 RESULT_DIR = os.path.join(PROJECT_DIR, "result")
 WORK_DIR = os.path.join(PROJECT_DIR, "work")
-MMD_OUT = os.path.join(PROJECT_DIR, "mmd_output")
 DEFAULT_WAV = os.path.join(PROJECT_DIR, "audios", "music.wav")
 if not os.path.isfile(DEFAULT_WAV):
     DEFAULT_WAV = ""
@@ -570,7 +569,6 @@ class DanceGUI:
                     "DANCE_PMX_PATH": self.pmx_path,
                     "DANCE_VMD_NAME": self.vmd_name,
                     "DANCE_RESULT_DIR": RESULT_DIR,
-                    "DANCE_OUT_DIR": MMD_OUT,
                 }
             )
             rc = self._run_cmd(
@@ -661,8 +659,6 @@ class DanceGUI:
             self._ui("progress", 92.0, 100.0)
         elif "VMD written" in line:
             self._ui("progress", 96.0, 100.0)
-        elif "Preview frame" in line:
-            self._ui("progress", 98.0, 100.0)
         elif "DONE in" in line:
             self._ui("progress", 100.0, 100.0)
 

@@ -1,7 +1,7 @@
 # ============================================================
 # EDGE Dance AI - Git ignore
-# Keep the repository source-only: no venv, models, music,
-# generated VMD/blend, previews, or third-party checkouts.
+# Keep the repository source-only: no venv, generated VMD, models,
+# music, or third-party checkouts.
 # ============================================================
 
 # ---------- Python ----------
@@ -61,9 +61,7 @@ result/*
 *.pmd
 *.vpd
 
-# Blender / preview / report output
-mmd_output/*
-!mmd_output/.gitkeep
+# Blender temporary files
 *.blend
 *.blend1
 

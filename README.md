@@ -10,8 +10,10 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **非官方、未完成项目（unfinished work）**。本项目不隶属于 Stanford、OpenAI、miHoYo、Hypergryph 或任何模型/音乐版权方。
-> 当前核心链路可用；脚部接地、滑步和浮空仍是已知问题，详见 [Known limitations](#known-limitations)。
-> 在 MMD 中使用生成的 VMD 时，请关闭足部 IK（`左足ＩＫ`、`右足ＩＫ`、`左つま先ＩＫ`、`右つま先ＩＫ`）。
+> 当前核心链路可用；`full_solver.py` 已换成带脚部锚定、两骨 IK 与膝/肘铰链约束的重定向程序，详见 [full_solver_说明.txt](full_solver_说明.txt)。
+> 2026-12-29 修复：脚接触改为“单帧贴地即进入、离地滞回才释放”，并加入脚底/脚尖硬离地约束与按目标腿长移动髋心的 reach 投影；解决单帧贴地被旧版 2 帧去抖丢掉所致的根漂移和脚尖穿地。
+> 2026-12-29 连续性修复：手臂/肘的 180° 翻滚换轴、手部 140° 夹紧边界翻转、脚 yaw/起落翻轴以及支撑切换时的根位瞬移已处理；全曲最大单帧局部旋转从 179.95° 降到 52.41°，根中心单帧位移 ≤5cm，全部 6525 帧网格未穿地（详见 full_solver_说明.txt）。
+> 脚部仍是运动学启发式约束，不保证每个极端动作都无滑步；在 MMD 中使用时，VMD 已写入足部 IK 关闭 property，若播放器不识别再手动关闭 `左足ＩＫ`、`右足ＩＫ`、`左つま先ＩＫ`、`右つま先ＩＫ`。
 
 ---
 
@@ -23,7 +25,7 @@
 
 - **已经跑通**：WAV → Jukebox 特征 → EDGE/Motius 采样 → Blender 重定向 → VMD；
 - **可用**：GUI、CPU/GPU Jukebox、已有特征复用、示例 `dance_output.npy`；
-- **尚未解决**：脚部接地/滑步/浮空、不同 PMX 腿链的自动适配、手指/表情、物理和稳定性；
+- **尚未解决**：极端动作的脚部接地/滑步、不同 PMX 的通用骨链适配、手指/表情、物理和稳定性；
 - **不建议**直接用于商业项目或生产环境；
 - 没有发布版本、没有 CI、没有完整测试。
 
@@ -96,8 +98,8 @@ VMD  (MMD, 30 fps)
 - **CPU Jukebox**：8GB 显存也能跑特征提取
 - **GPU Jukebox**：12GB+ 显存更快
 - 支持**预计算特征**：已有 `*_jukebox.npy` 可跳过 Jukebox
-- Blender 中的人体动作重定向、脚部平贴、支撑脚修正（仍在改进）
-- 支持常见中文/日文 MMD 骨骼命名（`左足` / `足.L` 等）
+- Blender 中的人体动作重定向、脚部接触锚定 + 两骨 IK、膝/肘纯铰链与关节转角限制
+- 使用标准 MMD 日文骨名（`センター`、`上半身`、`左足`、`左ひざ`、`左足首` 等）；非标准命名需另适配
 - 相对路径运行：整个文件夹可以改名/搬移
 
 ## 环境要求
@@ -196,13 +198,14 @@ EDGE 原仓库：<https://github.com/Stanford-TML/EDGE>
 5. **已有特征（可选）**：选择已经算好的 `*_jukebox.npy`，跳过 Jukebox；
 6. 点击 **开始生成**。
 
-输出：
+最终交付只有一个文件：
 
 ```text
-work\<WAV名>_jukebox.npy     # Jukebox 特征
-work\<WAV名>_joints.npy       # EDGE 24 关节
 result\<WAV名>.vmd            # 最终 VMD
 ```
+
+`work\` 下的 Jukebox 特征和 EDGE 关节是可复用的中间缓存，不是最终输出。Blender
+重定向阶段只写 VMD，不再生成 blend、report 或预览图。
 
 ## 命令行用法
 
@@ -239,7 +242,6 @@ $env:DANCE_SOURCE_NPY   = "D:\path\to\work\music_joints.npy"
 $env:DANCE_PMX_PATH     = "D:\path\to\model.pmx"
 $env:DANCE_VMD_NAME     = "music.vmd"
 $env:DANCE_RESULT_DIR   = "D:\path\to\result"
-$env:DANCE_OUT_DIR      = "D:\path\to\mmd_output"
 
 & "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" `
   -b --factory-startup --python "full_solver.py"
@@ -250,11 +252,11 @@ $env:DANCE_OUT_DIR      = "D:\path\to\mmd_output"
 | 变量 | 含义 |
 | --- | --- |
 | `DANCE_SOURCE_NPY` | EDGE 24 关节 `.npy` |
-| `DANCE_BVH_PATH` | 旧 BVH 输入（可选，兼容用） |
 | `DANCE_PMX_PATH` | PMX 模型路径 |
 | `DANCE_VMD_NAME` | 输出 VMD 文件名 |
 | `DANCE_RESULT_DIR` | VMD 输出目录 |
-| `DANCE_OUT_DIR` | 预览/report 输出目录 |
+
+当前 `full_solver.py` 默认保留源动作的走位（`--travel`：根跟随脚步/位移，脚部锚定）；若要把根 XY 固定在原地，加 `--in-place`。重定向程序只写 VMD，不再生成 blend、report 或预览图；完整参数与限制见 [full_solver_说明.txt](full_solver_说明.txt)。旧的 BVH 输入分支已随旧求解器一起被替换。
 
 ## 目录结构
 
@@ -265,12 +267,13 @@ EDGE-MMD-AI/
 ├─ generate_dance.py      # 特征 -> EDGE 24 关节
 ├─ generate_joints.py     # 旧版兼容脚本
 ├─ full_solver.py         # Blender 重定向/导出 VMD
+├─ full_solver_说明.txt   # 重定向程序参数、约束与限制
+├─ EDGE_SMPL24_to_崩铁素体_骨骼映射表.txt
 ├─ 启动GUI.bat            # %~dp0 相对启动
 ├─ ai/                    # 模型配置 + 模型卡（权重需自行下载）
 ├─ Motius/                # 上游依赖（.gitignore，不随仓库分发）
 ├─ audios/                # 你的音乐（.gitignore）
 ├─ work/                  # 中间特征/joints（.gitignore）
-├─ mmd_output/            # 预览/report/blend（.gitignore）
 ├─ result/                # 最终 VMD（.gitignore）
 ├─ dance_output.npy       # 15 秒示例 joints（可选）
 ├─ README.md
@@ -300,20 +303,16 @@ EDGE-MMD-AI/
 
 1. 在 MMD 中加载**原始 PMX**模型；
 2. 加载 `result\<WAV名>.vmd`；
-3. **关闭足部 IK**：
-   - `左足ＩＫ`
-   - `右足ＩＫ`
-   - `左つま先ＩＫ`
-   - `右つま先ＩＫ`
+3. **足部 IK**：当前 VMD 已写入四根足 IK（`左足ＩＫ`、`右足ＩＫ`、`左つま先ＩＫ`、`右つま先ＩＫ`）的 `mmd_ik_toggle=0` property 动画，正常播放会自动关闭它们；若你的播放器不读取 VMD property，请手动关闭；
 4. 如果模型有 `左足D` / `左ひざD` / `左足首D` 等变形骨，确保它们由标准腿链驱动，不要重复 key；
-5. 脚部滑步/浮空是当前 AI 输出的已知问题，需要手动 K 帧修正。
+5. 脚部已有滞回接触锚定、按目标腿长的髋心 reach 投影、脚底/脚尖硬离地约束；不同鞋型和极端动作仍建议抽查变形网格，必要时调整接触阈值。
 
 ## Known limitations
 
-- **脚部接地/滑步/浮空**：AI 生成的动作本身没有物理约束；`full_solver.py` 的脚部修正是启发式的，不保证每一帧贴地。
+- **脚部接地/滑步/浮空**：AI 生成的动作本身没有物理约束；`full_solver.py` 现在用滞回接触 + 脚踝锚点 + 两骨 IK + 髋心 reach 投影 + 脚底/脚尖硬离地做运动学修正，但接触判定是启发式，特殊鞋型或极端动作下仍建议检查；如果要把根固定在原地，用 `--in-place`。
 - **手指/表情**：EDGE 24 关节不包含手指和表情，VMD 中不会生成这些通道。
-- **随机性**：同一首歌每次生成的动作不同；没有风格选择。
-- **模型适配**：只对已测试的 PMX 骨骼命名/腿链结构做了适配；不同模型可能需要调整。
+- **随机性**：EDGE 采样 seed 固定为 7（见 `generate_dance.py`）；同一特征重跑结果一致，想要多样性需自行改 seed，目前没有风格选择。
+- **模型适配**：`full_solver.py` 需要标准 MMD 日文骨名（`センター`、`上半身`、`上半身2`、`首`、`頭`、`肩`、`腕`、`ひじ`、`手首`、`足`、`ひざ`、`足首` 等）；缺骨会直接报错。不同命名/腿链的模型需要另适配。
 - **MMD Tools/Blender 版本**：需要 Blender 4.2+；低版本可能导入/导出失败。
 - **仅 WAV**：输入音乐仅支持 WAV；MP3 请先转码。
 - **商业/版权**：生成动作和第三方模型/音乐的使用需自行确认授权。
@@ -326,7 +325,7 @@ EDGE-MMD-AI/
 - [x] Jukebox 特征 → EDGE/Motius 24 关节
 - [x] Blender + MMD Tools 重定向与 VMD 导出
 - [x] GUI 与相对路径启动
-- [ ] 稳定的脚部接地/防滑/防浮空（当前最大问题）
+- [ ] 更稳定的极端动作脚部接地/防滑/防浮空（已加入接触锚定与腿部 IK，接触判定仍是启发式）
 - [ ] 不同 PMX 腿链/足 IK 结构的自动识别
 - [ ] 支撑脚切换时的平滑过渡，避免高度突变
 - [ ] 手指、表情、物理（头发/裙摆）支持
@@ -345,7 +344,7 @@ Jukebox 改用 `CPU`，或用已算好的 `*_jukebox.npy`。EDGE 本身显存占
 GUI 需要 Blender 4.2+。点“浏览”手动选择 `blender.exe`；确认 MMD Tools 已启用。
 
 **Q: 生成的 VMD 在 MMD 里脚滑/浮空？**  
-关闭足部 IK；必要时手动 K 帧。当前版本的脚部修正仍在改进。
+VMD 会写入足部 IK 关闭 property；若播放器不识别，请手动关闭四根足 IK。当前版本使用脚踝锚点 + 两骨 IK，但极端动作仍可能需要手动 K 帧，详见 [full_solver_说明.txt](full_solver_说明.txt)。
 
 **Q: 可以用 MP3 吗？**  
 建议先转成 WAV（44.1kHz/48kHz，16-bit PCM）。
